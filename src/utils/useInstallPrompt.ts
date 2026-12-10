@@ -22,15 +22,41 @@ function detectStandalone(): boolean {
   }
 }
 
+function detectIOS(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iphone|ipad|ipod/i.test(ua) ||
+    // iPadOS 13+ reports as desktop Safari (MacIntel) but has touch points.
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
+  );
+}
+
 function detectPlatform(): InstallPlatform {
   if (typeof navigator === 'undefined') return 'desktop';
-  const ua = navigator.userAgent || '';
-  const isIOS =
-    /iphone|ipad|ipod/i.test(ua) ||
-    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
-  if (isIOS) return 'ios';
-  if (/android/i.test(ua)) return 'android';
+  if (detectIOS()) return 'ios';
+  if (/android/i.test(navigator.userAgent || '')) return 'android';
   return 'desktop';
+}
+
+/**
+ * iOS only allows "Add to Home Screen" from Safari itself. Chrome, Firefox,
+ * Edge, the Google app and in-app webviews (Instagram, WhatsApp, etc.) cannot
+ * install a web app on iOS.
+ */
+function detectSafariOnIOS(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  if (!detectIOS()) return false;
+  const ua = navigator.userAgent || '';
+  return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua);
+}
+
+function detectInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|WhatsApp|LinkedIn|Pinterest|Snapchat|MicroMessenger|musical_ly|BytedanceWebview/i.test(
+    ua
+  );
 }
 
 /**
@@ -38,8 +64,8 @@ function detectPlatform(): InstallPlatform {
  *
  * - Chrome / Edge / Android fire `beforeinstallprompt`, so we can trigger the
  *   native install dialog directly.
- * - iOS Safari never fires that event, so callers should show manual
- *   "Add to Home Screen" guidance when `canInstall` is false.
+ * - iOS Safari never fires that event and has no programmatic install; callers
+ *   should show manual "Add to Home Screen" guidance instead.
  */
 export function useInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -89,6 +115,9 @@ export function useInstallPrompt() {
     canInstall: Boolean(deferredPrompt),
     isInstalled,
     platform,
+    isIOS: platform === 'ios',
+    isSafariOnIOS: detectSafariOnIOS(),
+    isInAppBrowser: detectInAppBrowser(),
     promptInstall,
   };
 }
