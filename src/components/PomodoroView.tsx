@@ -588,6 +588,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
   );
 
   useEffect(() => {
+    let orientationTimer: ReturnType<typeof setTimeout> | null = null;
     const handleResize = () => {
       setScreenSize({
         width: window.innerWidth,
@@ -595,8 +596,20 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
       });
       setIsLgScreen(window.innerWidth >= 1024);
     };
+    // Orientation change reports stale dimensions on some mobile browsers,
+    // so re-measure shortly after it settles as well.
+    const handleOrientation = () => {
+      handleResize();
+      if (orientationTimer) clearTimeout(orientationTimer);
+      orientationTimer = setTimeout(handleResize, 180);
+    };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleOrientation);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleOrientation);
+      if (orientationTimer) clearTimeout(orientationTimer);
+    };
   }, []);
 
   // Full-screen perimeter calculations for the Zen Idle screen (ring attached to screen corners)
@@ -683,6 +696,11 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
       (window.innerWidth <= 768 ||
         /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)));
 
+  // Phone held sideways: short viewport. Used to switch to a compact, no-scroll
+  // landscape layout with the controls + tasks pinned to the left and the timer
+  // on the right, so the play/stop buttons never fall below the fold.
+  const isLandscapeMobile = isMobile && screenSize.width > screenSize.height;
+
   // Mobile users can scroll even in fullscreen, but scrolling is disabled during Zen Idle clock mode
   const canScroll =
     !isZenIdle &&
@@ -692,10 +710,14 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
     <div
       id="pomodoro-view-container"
       className={`relative w-full flex flex-col justify-between select-none overflow-x-hidden transition-colors duration-500 ${
-        isMobile && !isZenIdle
-          ? 'min-h-[100dvh] h-auto overflow-y-auto pb-24'
+        isZenIdle
+          ? 'h-screen overflow-hidden pb-0'
+          : isLandscapeMobile
+          ? 'min-h-[100dvh] h-auto pb-2'
+          : isMobile
+          ? 'min-h-[100dvh] h-auto pb-24'
           : canScroll
-          ? 'min-h-screen overflow-y-auto pb-16'
+          ? 'min-h-screen pb-16'
           : 'h-screen overflow-hidden pb-0'
       } ${
         isIdle ? 'cursor-none' : ''
@@ -973,9 +995,11 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
             }}
             onTouchEnd={(e) => {
               e.stopPropagation();
+              setIsZenIdle(false);
             }}
             onClick={(e) => {
               e.stopPropagation();
+              setIsZenIdle(false);
             }}
           />
         )}
@@ -1029,7 +1053,9 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
 
       {/* Main Pomodoro & Controls Container (Smooth adaptive transition with fixed stable padding to prevent any abrupt jerks) */}
       <main
-        className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 flex flex-col items-center justify-center z-10 pt-14 sm:pt-16 pb-6 sm:pb-8 transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[opacity,transform] ${
+        className={`flex-1 w-full max-w-7xl mx-auto flex flex-col items-center justify-center z-10 transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[opacity,transform] ${
+          isLandscapeMobile ? 'px-2 pt-10 pb-1' : 'px-4 sm:px-6 pt-14 sm:pt-16 pb-6 sm:pb-8'
+        } ${
           isZenIdle
             ? 'opacity-0 scale-[0.98] pointer-events-none'
             : 'opacity-100 scale-100 pointer-events-auto'
@@ -1038,7 +1064,9 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
         {/* Phase Pill Selector */}
         <div
           id="pomodoro-phase-pills"
-          className="flex items-center gap-1.5 p-1.5 border rounded-2xl shadow-inner transition-opacity duration-700 ease-out shrink-0 max-h-16 mb-4 sm:mb-6"
+          className={`flex items-center gap-1.5 p-1.5 border rounded-2xl shadow-inner transition-opacity duration-700 ease-out shrink-0 max-h-16 ${
+            isLandscapeMobile ? 'mb-1 scale-90 origin-top' : 'mb-4 sm:mb-6'
+          }`}
           style={{
             backgroundColor: resolvedTheme.cardBg,
             borderColor: resolvedTheme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
@@ -1094,16 +1122,28 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
         </div>
 
         {/* Central Display: Circle on Left/Center, and Vertical Controls + Tasks on the Right */}
-        <div className="flex flex-col lg:flex-row items-center justify-center gap-6 sm:gap-8 lg:gap-10 my-auto -translate-y-5 sm:-translate-y-8 lg:-translate-y-10 w-full transition-all duration-700">
+        <div
+          className={`flex items-center justify-center w-full transition-all duration-700 ${
+            isLandscapeMobile
+              ? 'flex-row gap-3 my-0 translate-y-0'
+              : 'flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-10 my-auto -translate-y-5 sm:-translate-y-8 lg:-translate-y-10'
+          }`}
+        >
           {/* 1. Timer Circle (Centrally aligned with square aspect ratio) */}
           <div
             id="pomodoro-timer-circle"
-            className="relative flex items-center justify-center shrink-0 aspect-square transition-all duration-700 ease-in-out"
+            className={`relative flex items-center justify-center shrink-0 aspect-square transition-all duration-700 ease-in-out ${
+              isLandscapeMobile ? 'order-2' : ''
+            }`}
             style={{
               width: circleDiameter,
               height: circleDiameter,
-              maxWidth: 'min(94vw, calc(100vh - 140px))',
-              maxHeight: 'min(94vw, calc(100vh - 140px))',
+              maxWidth: isLandscapeMobile
+                ? 'min(52vw, calc(100dvh - 92px))'
+                : 'min(94vw, calc(100vh - 140px))',
+              maxHeight: isLandscapeMobile
+                ? 'min(52vw, calc(100dvh - 92px))'
+                : 'min(94vw, calc(100vh - 140px))',
               aspectRatio: '1 / 1',
               transform: timerLeftShift > 0 ? `translateX(-${timerLeftShift}px)` : undefined,
             }}
@@ -1272,7 +1312,9 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
           {/* 2. Side Section: Controls and Tasks Columns Side-by-Side (Smooth Gradual Transition) */}
           <div
             id="pomo-side-section"
-            className={`flex flex-row items-stretch gap-4 sm:gap-5 transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`flex flex-row items-stretch transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              isLandscapeMobile ? 'gap-2 order-1' : 'gap-4 sm:gap-5'
+            } ${
               isZenIdle
                 ? 'opacity-0 scale-95 translate-x-4 pointer-events-none select-none'
                 : 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
@@ -1281,31 +1323,44 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
             {/* Column A: Big Counter & Vertical Controls */}
             <div
               id="pomo-right-panel"
-              className="flex flex-col items-center justify-between gap-5 p-5 rounded-3xl border transition-all shadow-xl"
+              className={`flex flex-col items-center justify-between rounded-3xl border transition-all shadow-xl ${
+                isLandscapeMobile ? 'gap-2 p-2' : 'gap-5 p-5'
+              }`}
               style={{
                 backgroundColor: resolvedTheme.cardBg,
                 borderColor: resolvedTheme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
               }}
             >
               {/* BIG COUNTER */}
-              <div id="pomo-big-counter" className="flex flex-col items-center text-center px-2">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 font-bold mb-0.5">
+              <div
+                id="pomo-big-counter"
+                className={`flex flex-col items-center text-center ${isLandscapeMobile ? 'px-1' : 'px-2'}`}
+              >
+                <span
+                  className={`text-[10px] font-mono uppercase tracking-widest text-neutral-400 font-bold mb-0.5 ${
+                    isLandscapeMobile ? 'hidden' : ''
+                  }`}
+                >
                   SESSION
                 </span>
 
                 <div className="flex items-baseline justify-center gap-1 my-0.5">
                   <span
-                    className="text-4xl sm:text-5xl font-black font-mono tracking-tight"
+                    className={`${isLandscapeMobile ? 'text-2xl' : 'text-4xl sm:text-5xl'} font-black font-mono tracking-tight`}
                     style={{ color: currentTheme.accent }}
                   >
                     {currentRound}
                   </span>
-                  <span className="text-lg sm:text-xl font-mono text-neutral-400 font-medium">
+                  <span className={`${isLandscapeMobile ? 'text-sm' : 'text-lg sm:text-xl'} font-mono text-neutral-400 font-medium`}>
                     /{settings.longBreakInterval}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 mt-1.5 flex-wrap justify-center">
+                <div
+                  className={`flex items-center gap-2 mt-1.5 flex-wrap justify-center ${
+                    isLandscapeMobile ? 'hidden' : ''
+                  }`}
+                >
                   <div
                     className="flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono font-bold text-xs shadow-sm transition-all"
                     title={`${completedRounds} focus session${completedRounds === 1 ? '' : 's'} completed today (resets at 12:00 AM midnight)`}
@@ -1333,7 +1388,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
                 </div>
 
                 {/* Progress Dots */}
-                <div className="flex items-center gap-1.5 mt-3">
+                <div className={`flex items-center gap-1.5 mt-3 ${isLandscapeMobile ? 'hidden' : ''}`}>
                   {Array.from({ length: settings.longBreakInterval }).map((_, i) => {
                     const isFilled = i < currentRound - 1;
                     const isCurrent = i === currentRound - 1;
@@ -1361,10 +1416,10 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
               </div>
 
               {/* Divider */}
-              <div className="w-full h-px bg-neutral-200 dark:bg-neutral-800" />
+              <div className={`w-full h-px bg-neutral-200 dark:bg-neutral-800 ${isLandscapeMobile ? 'hidden' : ''}`} />
 
               {/* VERTICAL CONTROLS (SMALL BUTTONS) */}
-              <div id="pomo-vertical-controls" className="flex flex-col items-center gap-2.5">
+              <div id="pomo-vertical-controls" className={`flex flex-col items-center ${isLandscapeMobile ? 'gap-1.5' : 'gap-2.5'}`}>
                 {/* Play / Pause */}
                 <button
                   id="pomo-play-pause-btn"
@@ -1423,7 +1478,11 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
             {/* Column B: Vertical Tasks Tab beside the controls */}
             <div
               id="pomo-tasks-column"
-              className="flex flex-col items-center justify-between p-4 sm:p-5 rounded-3xl border transition-all min-w-[90px] sm:min-w-[100px] shadow-xl"
+              className={`flex flex-col items-center justify-between rounded-3xl border transition-all shadow-xl ${
+                isLandscapeMobile
+                  ? 'p-2 min-w-[74px]'
+                  : 'p-4 sm:p-5 min-w-[90px] sm:min-w-[100px]'
+              }`}
               style={{
                 backgroundColor: resolvedTheme.cardBg,
                 borderColor: resolvedTheme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
@@ -1451,7 +1510,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
               </div>
 
               {/* Numbered Task Buttons: 1, 2, 3... */}
-              <div className="flex flex-col items-center gap-2.5 my-3 max-h-56 overflow-y-auto w-full py-1">
+              <div className={`flex flex-col items-center gap-2.5 overflow-y-auto w-full py-1 ${isLandscapeMobile ? 'my-1.5 max-h-[34dvh]' : 'my-3 max-h-56'}`}>
                 {tasks.length === 0 ? (
                   <span className="text-[10px] text-neutral-500 text-center py-4">
                     Empty
