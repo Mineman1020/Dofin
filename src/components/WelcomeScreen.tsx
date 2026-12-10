@@ -28,6 +28,7 @@ import { THEME_PRESETS, FONT_OPTIONS, FONT_OPTICAL_SCALES } from '../utils/const
 import { PomodoroTimerController } from '../utils/usePomodoroTimer';
 import { useFullscreen } from '../utils/useFullscreen';
 import { DekLogo } from './DekLogo';
+import { InstallAppButton } from './InstallAppButton';
 
 interface WelcomeScreenProps {
   userName: string;
@@ -298,6 +299,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Install as app (mobile + laptop) */}
+          <InstallAppButton isDarkMode={isDarkMode} />
+
           {/* Account status button */}
           {userAccount ? (
             <button

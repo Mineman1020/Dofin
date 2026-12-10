@@ -1,0 +1,29 @@
+<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b3040" />
+      <stop offset="100%" stop-color="#151821" />
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0d7a6" />
+      <stop offset="100%" stop-color="#c8a765" />
+    </linearGradient>
+  </defs>
+
+  <!-- Soft charcoal squircle -->
+  <rect x="2" y="2" width="96" height="96" rx="28" fill="url(#bg)" />
+  <rect x="2.75" y="2.75" width="94.5" height="94.5" rx="27.25" stroke="rgba(255,255,255,0.06)" stroke-width="1.5" />
+
+  <!-- Thin dial ring -->
+  <circle cx="50" cy="50" r="33" stroke="url(#amber)" stroke-opacity="0.62" stroke-width="2.2" />
+
+  <!-- Two calm hands: hour toward ~10, minute toward ~2 -->
+  <g stroke="url(#amber)" stroke-linecap="round">
+    <line x1="50" y1="50" x2="50" y2="33" transform="rotate(300 50 50)" stroke-width="3.4" />
+    <line x1="50" y1="50" x2="50" y2="26" transform="rotate(60 50 50)" stroke-width="2.6" />
+  </g>
+
+  <!-- Center pin -->
+  <circle cx="50" cy="50" r="3" fill="#c8a765" />
+  <circle cx="50" cy="50" r="1.2" fill="#151821" />
+</svg>
