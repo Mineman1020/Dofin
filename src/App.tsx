@@ -19,7 +19,6 @@ import { StartupReveal } from './components/StartupReveal';
 import { ShortcutsSheet } from './components/ShortcutsSheet';
 import { usePomodoroTimer } from './utils/usePomodoroTimer';
 import { useFullscreen } from './utils/useFullscreen';
-import { useViewportSize } from './utils/useViewportSize';
 import {
   getActiveAccount,
   signOut,
@@ -103,6 +102,7 @@ export default function App() {
   // After rotating, mobile browsers keep the old scroll offset and report stale
   // dimensions for a moment. Once the orientation has actually flipped, snap
   // back to the top so the new layout is never shown half-scrolled or blank.
+  // Mobile only: desktop resizing must not touch the scroll position.
   const lastOrientationRef = useRef<boolean | null>(null);
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -110,6 +110,7 @@ export default function App() {
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     const handleOrientationChange = () => {
+      if (!document.documentElement.classList.contains('mobile-device-mode')) return;
       const isLandscape = window.innerWidth > window.innerHeight;
       if (lastOrientationRef.current === isLandscape) return;
       lastOrientationRef.current = isLandscape;
@@ -569,12 +570,11 @@ export default function App() {
   }, [isShortcutsOpen, isPartyModalOpen, isSettingsOpen, isNameModalOpen, userName, currentView]);
 
   // For mobile user only, allow scrolling even in full screen!
-  const viewport = useViewportSize();
   const isMobile =
     deviceMode === 'mobile' ||
-    viewport.width <= 768 ||
-    (typeof navigator !== 'undefined' &&
-      /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
+    (typeof window !== 'undefined' &&
+      (window.innerWidth <= 768 ||
+        /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)));
 
   const canScroll =
     isMobile || (!isFullscreen && clockSettings.enableScrolling !== false);

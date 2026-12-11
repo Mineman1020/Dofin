@@ -683,7 +683,9 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
     ? 'min(46vw, calc(100dvh - 88px))'
     : isLandscapeMobile
     ? 'min(52vw, calc(100dvh - 92px))'
-    : 'min(94vw, calc(100dvh - 140px))';
+    : isMobile
+    ? 'min(94vw, calc(100dvh - 140px))'
+    : 'min(94vw, calc(100vh - 140px))';
 
   // Mobile users can scroll even in fullscreen, but scrolling is disabled during Zen Idle clock mode
   const canScroll =
@@ -695,14 +697,16 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
       id="pomodoro-view-container"
       className={`relative w-full flex flex-col justify-between select-none overflow-x-hidden transition-colors duration-500 ${
         isZenIdle
-          ? 'h-[100dvh] overflow-hidden pb-0'
+          ? isMobile
+            ? 'h-[100dvh] overflow-hidden pb-0'
+            : 'h-screen overflow-hidden pb-0'
           : isLandscapeMobile
           ? 'min-h-[100dvh] h-auto pb-2'
           : isMobile
           ? 'min-h-[100dvh] h-auto pb-24'
           : canScroll
-          ? 'min-h-[100dvh] pb-16'
-          : 'h-[100dvh] overflow-hidden pb-0'
+          ? 'min-h-screen overflow-y-auto pb-16'
+          : 'h-screen overflow-hidden pb-0'
       } ${
         isIdle ? 'cursor-none' : ''
       }`}
@@ -1115,7 +1119,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
 
         {/* Central Display: Circle on Left/Center, and Vertical Controls + Tasks on the Right */}
         <div
-          className={`flex items-center justify-center w-full transition-all duration-700 ${
+          className={`flex items-center justify-center w-full transition-[gap,margin,transform] duration-700 ${
             isLandscapeMobile
               ? 'flex-row gap-3 my-0 translate-y-0'
               : 'flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-10 my-auto -translate-y-5 sm:-translate-y-8 lg:-translate-y-10'
@@ -1124,7 +1128,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
           {/* 1. Timer Circle (Centrally aligned with square aspect ratio) */}
           <div
             id="pomodoro-timer-circle"
-            className={`relative flex items-center justify-center shrink-0 aspect-square transition-all duration-700 ease-in-out ${
+            className={`relative flex items-center justify-center shrink-0 aspect-square transition-[width,height,transform] duration-700 ease-in-out ${
               isLandscapeMobile ? 'order-2' : ''
             }`}
             style={{
@@ -1300,7 +1304,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
           {/* 2. Side Section: Controls and Tasks Columns Side-by-Side (Smooth Gradual Transition) */}
           <div
             id="pomo-side-section"
-            className={`flex flex-row items-stretch transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`flex flex-row items-stretch transition-[gap,opacity,transform] duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               isCompactLandscape
                 ? 'gap-1.5 order-1'
                 : isLandscapeMobile

@@ -221,8 +221,8 @@ export const StatsView: React.FC<StatsViewProps> = ({
         isMobile
           ? 'min-h-[100dvh] h-auto overflow-x-hidden pb-24'
           : canScroll
-          ? 'min-h-[100dvh] overflow-x-hidden pb-16'
-          : 'h-[100dvh] overflow-hidden pb-0'
+          ? 'min-h-screen overflow-y-auto overflow-x-hidden pb-16'
+          : 'h-screen overflow-hidden pb-0'
       }`}
     >
       {/* Ambient background soft glow */}
