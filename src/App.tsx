@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Maximize2, Minimize2, Sparkles, Smartphone, Laptop } from 'lucide-react';
 import { ViewMode, ClockSettings, PomodoroSettings, UserAccount, UserCloudSyncData, DeviceType } from './types';
@@ -19,6 +19,7 @@ import { StartupReveal } from './components/StartupReveal';
 import { ShortcutsSheet } from './components/ShortcutsSheet';
 import { usePomodoroTimer } from './utils/usePomodoroTimer';
 import { useFullscreen } from './utils/useFullscreen';
+import { useViewportSize } from './utils/useViewportSize';
 import {
   getActiveAccount,
   signOut,
@@ -98,6 +99,36 @@ export default function App() {
       }
     }
   }, [deviceMode]);
+
+  // After rotating, mobile browsers keep the old scroll offset and report stale
+  // dimensions for a moment. Once the orientation has actually flipped, snap
+  // back to the top so the new layout is never shown half-scrolled or blank.
+  const lastOrientationRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastOrientationRef.current = window.innerWidth > window.innerHeight;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handleOrientationChange = () => {
+      const isLandscape = window.innerWidth > window.innerHeight;
+      if (lastOrientationRef.current === isLandscape) return;
+      lastOrientationRef.current = isLandscape;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        const app = document.getElementById('dek-app');
+        if (app) app.scrollTop = 0;
+        window.scrollTo(0, 0);
+      }, 260);
+    };
+
+    window.addEventListener('resize', handleOrientationChange);
+    window.addEventListener('orientationchange', handleOrientationChange);
+    return () => {
+      window.removeEventListener('resize', handleOrientationChange);
+      window.removeEventListener('orientationchange', handleOrientationChange);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   // First-time Entry Account Modal: prompt user on first arrival to create account, sign in, or continue as guest
   const [showStartupReveal, setShowStartupReveal] = useState<boolean>(true);
@@ -538,11 +569,12 @@ export default function App() {
   }, [isShortcutsOpen, isPartyModalOpen, isSettingsOpen, isNameModalOpen, userName, currentView]);
 
   // For mobile user only, allow scrolling even in full screen!
+  const viewport = useViewportSize();
   const isMobile =
     deviceMode === 'mobile' ||
-    (typeof window !== 'undefined' &&
-      (window.innerWidth <= 768 ||
-        /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)));
+    viewport.width <= 768 ||
+    (typeof navigator !== 'undefined' &&
+      /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
 
   const canScroll =
     isMobile || (!isFullscreen && clockSettings.enableScrolling !== false);

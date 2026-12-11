@@ -224,7 +224,7 @@ export const TaskTrackerView: React.FC<TaskTrackerViewProps> = ({
   return (
     <div
       id="task-tracker-view"
-      className={`relative w-full h-full min-h-screen flex flex-col justify-between overflow-hidden transition-colors duration-500 ${
+      className={`relative w-full h-full min-h-[100dvh] flex flex-col justify-between overflow-hidden transition-colors duration-500 ${
         isDarkMode ? 'bg-neutral-950 text-neutral-100' : 'bg-[#f7f5f0] text-neutral-900'
       }`}
     >

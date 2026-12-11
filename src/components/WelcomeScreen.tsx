@@ -263,8 +263,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       id="welcome-screen-container"
       className={`relative w-full flex flex-col justify-between overflow-x-hidden transition-colors duration-500 select-none ${
         canScroll
-          ? 'min-h-screen overflow-y-auto pb-16'
-          : 'h-screen overflow-hidden pb-0'
+          ? 'min-h-[100dvh] pb-16'
+          : 'h-[100dvh] overflow-hidden pb-0'
       } ${
         isDarkMode ? 'bg-[#07090e] text-neutral-100' : 'bg-[#f7f5f0] text-neutral-900'
       }`}

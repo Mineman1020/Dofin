@@ -582,8 +582,8 @@ export const ClockView: React.FC<ClockViewProps> = ({
         isMobile
           ? 'min-h-[100dvh] h-auto justify-between overflow-visible pb-24'
           : canScroll
-          ? 'min-h-screen justify-between overflow-y-auto overflow-x-hidden pb-16'
-          : 'h-screen justify-center overflow-hidden pb-0'
+          ? 'min-h-[100dvh] justify-between overflow-x-hidden pb-16'
+          : 'h-[100dvh] justify-center overflow-hidden pb-0'
       }`}
       style={{
         backgroundColor: hasCustomMediaWallpaper

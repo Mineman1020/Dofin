@@ -219,10 +219,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
       id="stats-view-container"
       className={`relative w-full flex flex-col justify-between font-sans select-none transition-colors duration-500 ${bgClass} ${
         isMobile
-          ? 'min-h-[100dvh] h-auto overflow-y-auto overflow-x-hidden pb-24'
+          ? 'min-h-[100dvh] h-auto overflow-x-hidden pb-24'
           : canScroll
-          ? 'min-h-screen overflow-y-auto overflow-x-hidden pb-16'
-          : 'h-screen overflow-hidden pb-0'
+          ? 'min-h-[100dvh] overflow-x-hidden pb-16'
+          : 'h-[100dvh] overflow-hidden pb-0'
       }`}
     >
       {/* Ambient background soft glow */}
