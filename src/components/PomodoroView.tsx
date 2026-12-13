@@ -230,6 +230,11 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
   const topBarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    // Phones/touch use the explicit tap pill below. Synthetic mouse events fired
+    // by a tap (mouseover -> mousemove -> click) must not toggle the bar first,
+    // otherwise a single tap opens and immediately closes it.
+    if (deviceMode === 'mobile') return;
+
     const handlePointerMove = (e: MouseEvent) => {
       // Trigger smoothly when pointer is moved up to top region (<= 65px)
       const isNearTop = e.clientY <= 65;
@@ -257,7 +262,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
       window.removeEventListener('mousemove', handlePointerMove);
       if (topBarTimerRef.current) clearTimeout(topBarTimerRef.current);
     };
-  }, [isPointerAtTop]);
+  }, [isPointerAtTop, deviceMode]);
 
   // Zen Mode (15 seconds of inactivity when timer is running - adaptive exit)
   const [isZenIdle, setIsZenIdle] = useState<boolean>(false);
@@ -739,23 +744,33 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
       )}
 
       {/* Mobile Top Access Bar Trigger Pill (Allows easy tap-to-access on touch devices) */}
-      {deviceMode === 'mobile' && !isZenIdle && (
+      {deviceMode === 'mobile' && !isZenIdle && !isPointerAtTop && (
         <div className="fixed top-2 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
           <button
             id="pomodoro-mobile-access-bar-btn"
             type="button"
-            onClick={() => setIsPointerAtTop((prev) => !prev)}
+            aria-expanded={false}
+            aria-controls="pomodoro-header"
+            onClick={() => setIsPointerAtTop(true)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-mono font-medium backdrop-blur-md border shadow-lg flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all ${
-              isPointerAtTop
-                ? 'bg-amber-500/25 border-amber-500/50 text-amber-300'
-                : resolvedTheme.isDark
+              resolvedTheme.isDark
                 ? 'bg-neutral-900/85 border-neutral-700/80 text-neutral-200'
                 : 'bg-white/90 border-neutral-300 text-neutral-800'
             }`}
           >
-            <span>{isPointerAtTop ? 'Hide Menu ▲' : 'Menu & Settings ▼'}</span>
+            <span>Menu & Settings ▼</span>
           </button>
         </div>
+      )}
+
+      {/* Mobile: tapping anywhere outside the open header closes it again */}
+      {deviceMode === 'mobile' && isPointerAtTop && !isZenIdle && (
+        <div
+          id="pomodoro-mobile-menu-backdrop"
+          className="fixed inset-0 z-40 bg-black/10"
+          onClick={() => setIsPointerAtTop(false)}
+          aria-hidden="true"
+        />
       )}
 
       {/* Top Hover Sensor Trigger Zone: Ensures access bar drops smoothly as soon as pointer moves to the top edge (PC Mode) */}
@@ -776,7 +791,11 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
       <header
         ref={headerRef}
         id="pomodoro-header"
+        onClickCapture={() => {
+          if (deviceMode === 'mobile') setIsPointerAtTop(false);
+        }}
         onMouseEnter={() => {
+          if (deviceMode === 'mobile') return;
           if (topBarTimerRef.current) {
             clearTimeout(topBarTimerRef.current);
             topBarTimerRef.current = null;
@@ -784,6 +803,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
           setIsPointerAtTop(true);
         }}
         onMouseLeave={() => {
+          if (deviceMode === 'mobile') return;
           if (topBarTimerRef.current) {
             clearTimeout(topBarTimerRef.current);
           }
