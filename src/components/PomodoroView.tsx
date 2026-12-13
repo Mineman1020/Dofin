@@ -706,9 +706,9 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
             ? 'h-[100dvh] overflow-hidden pb-0'
             : 'h-screen overflow-hidden pb-0'
           : isLandscapeMobile
-          ? 'min-h-[100dvh] h-auto pb-2'
+          ? 'h-[100dvh] overflow-hidden pb-0'
           : isMobile
-          ? 'min-h-[100dvh] h-auto pb-24'
+          ? 'h-[100dvh] overflow-hidden pb-0'
           : canScroll
           ? 'min-h-screen overflow-y-auto pb-16'
           : 'h-screen overflow-hidden pb-0'
@@ -1061,17 +1061,24 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
 
       {/* Main Pomodoro & Controls Container (Smooth adaptive transition with fixed stable padding to prevent any abrupt jerks) */}
       <main
-        className={`flex-1 w-full max-w-7xl mx-auto flex flex-col items-center justify-center z-10 transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[opacity,transform] ${
+        className={`flex-1 w-full max-w-7xl mx-auto flex flex-col items-center z-10 transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[opacity,transform] ${
           isCompactLandscape
             ? 'px-2 pt-7 pb-0.5'
             : isLandscapeMobile
             ? 'px-2 pt-10 pb-1'
             : 'px-4 sm:px-6 pt-14 sm:pt-16 pb-6 sm:pb-8'
         } ${
+          isMobile ? 'min-h-0 justify-start overflow-y-auto overscroll-contain' : 'justify-center'
+        } ${
           isZenIdle
             ? 'opacity-0 scale-[0.98] pointer-events-none'
             : 'opacity-100 scale-100 pointer-events-auto'
         }`}
+        style={
+          isMobile && !isLandscapeMobile && screenSize.height < 720
+            ? { paddingBottom: '5.5rem' }
+            : undefined
+        }
       >
         {/* Phase Pill Selector */}
         <div

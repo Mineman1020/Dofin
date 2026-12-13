@@ -219,7 +219,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
       id="stats-view-container"
       className={`relative w-full flex flex-col justify-between font-sans select-none transition-colors duration-500 ${bgClass} ${
         isMobile
-          ? 'min-h-[100dvh] h-auto overflow-x-hidden pb-24'
+          ? 'h-[100dvh] overflow-hidden pb-0'
           : canScroll
           ? 'min-h-screen overflow-y-auto overflow-x-hidden pb-16'
           : 'h-screen overflow-hidden pb-0'
@@ -333,7 +333,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
       </header>
 
       {/* Main Dashboard Content - Viewport Fitted Full Width */}
-      <main className="w-full px-4 sm:px-8 py-2 sm:py-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto">
+      <main
+        className="w-full px-4 sm:px-8 py-2 sm:py-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto overscroll-contain"
+        style={isMobile ? { paddingBottom: '6rem' } : undefined}
+      >
         {/* Date Selector & Top Controls Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-neutral-200/50 dark:border-neutral-800/50 shrink-0">
           {/* Week Navigation */}

@@ -67,6 +67,13 @@ export const TaskTrackerView: React.FC<TaskTrackerViewProps> = ({
   deviceMode = 'pc',
   onToggleDeviceMode,
 }) => {
+  // Phones keep the shell fixed; the task list is the scrollable pane.
+  const isMobile =
+    deviceMode === 'mobile' ||
+    (typeof window !== 'undefined' &&
+      (window.innerWidth <= 768 ||
+        /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)));
+
   // Shared task store across app with midnight completed task auto-pruning
   const [tasks, setTasks] = useState<PomodoroTask[]>(() => {
     return loadAndPruneTasks();
@@ -224,7 +231,9 @@ export const TaskTrackerView: React.FC<TaskTrackerViewProps> = ({
   return (
     <div
       id="task-tracker-view"
-      className={`relative w-full h-full min-h-screen flex flex-col justify-between overflow-hidden transition-colors duration-500 ${
+      className={`relative w-full flex flex-col justify-between overflow-hidden transition-colors duration-500 ${
+        isMobile ? 'h-full min-h-0' : 'h-full min-h-screen'
+      } ${
         isDarkMode ? 'bg-neutral-950 text-neutral-100' : 'bg-[#f7f5f0] text-neutral-900'
       }`}
     >
@@ -365,7 +374,8 @@ export const TaskTrackerView: React.FC<TaskTrackerViewProps> = ({
       {/* Dedicated Scrollable Container for Tasks and Footer */}
       <div
         id="task-tracker-scroll-container"
-        className="flex-1 w-full min-h-0 overflow-y-auto overflow-x-hidden flex flex-col justify-between custom-scrollbar z-10"
+        className="flex-1 w-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain flex flex-col justify-between custom-scrollbar z-10"
+        style={isMobile ? { paddingBottom: '3rem' } : undefined}
       >
         {/* Main Content Area */}
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-10 flex flex-col gap-6 z-10 pb-16">

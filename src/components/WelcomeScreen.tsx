@@ -254,15 +254,23 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   // Fullscreen state with multi-source detection
   const { isFullscreen } = useFullscreen(deviceMode === 'mobile');
 
-  // For mobile user only, allow scrolling even in full screen!
+  const isMobile =
+    deviceMode === 'mobile' ||
+    (typeof window !== 'undefined' &&
+      (window.innerWidth <= 768 ||
+        /Mobi|Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)));
+
+  // On phones the shell is fixed to the viewport; only the mode grid scrolls.
   const canScroll =
-    deviceMode === 'mobile' || (!isFullscreen && clockSettings.enableScrolling !== false);
+    !isMobile && (!isFullscreen && clockSettings.enableScrolling !== false);
 
   return (
     <div
       id="welcome-screen-container"
       className={`relative w-full flex flex-col justify-between overflow-x-hidden transition-colors duration-500 select-none ${
-        canScroll
+        isMobile
+          ? 'h-[100dvh] overflow-hidden pb-0'
+          : canScroll
           ? 'min-h-screen overflow-y-auto pb-16'
           : 'h-screen overflow-hidden pb-0'
       } ${
@@ -397,7 +405,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       </header>
 
       {/* Main Container */}
-      <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 flex flex-col justify-center z-10">
+      <main
+        className={`w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 flex flex-col z-10 ${
+          isMobile ? 'min-h-0 justify-start overflow-y-auto overscroll-contain' : 'justify-center'
+        }`}
+        style={isMobile ? { paddingBottom: '6rem' } : undefined}
+      >
         {/* Editorial Greeting Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}

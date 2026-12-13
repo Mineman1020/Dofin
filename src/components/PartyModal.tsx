@@ -594,7 +594,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
         </div>
 
         {/* Tab Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6 text-sm">
           {/* TAB 1: LEADERBOARD & ACTIVE PARTY */}
           {activeTab === 'leaderboard' && activeParty && (
             <div className="space-y-6 animate-fadeIn">
@@ -1082,7 +1082,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
                         </div>
 
                         {showPollsTray && (
-                          <div className="p-3 space-y-3 max-h-[240px] overflow-y-auto">
+                          <div className="p-3 space-y-3 max-h-[240px] overflow-y-auto overscroll-contain">
                             {polls.length === 0 ? (
                               <div className="py-2.5 px-3.5 rounded-xl bg-neutral-950/60 border border-neutral-800/80 flex items-center justify-between gap-3 text-xs">
                                 <div className="space-y-0.5">
@@ -1223,7 +1223,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
                       </div>
 
                       {/* Chat Messages Feed Container */}
-                      <div className="h-[280px] overflow-y-auto space-y-3 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 shadow-inner">
+                      <div className="h-[280px] overflow-y-auto overscroll-contain space-y-3 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 shadow-inner">
                         {receivedMessages.length === 0 ? (
                           <div className="h-full flex flex-col items-center justify-center text-center p-4 text-neutral-500 space-y-2">
                             <MessageSquare className="w-8 h-8 text-neutral-600 opacity-60" />

@@ -13,15 +13,18 @@ body {
   width: 100%;
 }
 
-/* Ensure mobile mode can scroll freely even when in fullscreen */
+/* Mobile mode: the app shell stays fixed to the viewport. Only inner panes
+   (task lists, party members/chat, settings, stats) scroll, so the whole page
+   never slides around under a finger. */
 html.mobile-device-mode,
 body.mobile-device-mode,
 html.mobile-fullscreen-scroll,
 body.mobile-fullscreen-scroll {
-  overflow-y: auto !important;
+  overflow: hidden !important;
   overflow-x: hidden !important;
-  touch-action: pan-y !important;
-  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: none !important;
+  touch-action: auto !important;
+  height: 100% !important;
 }
 
 #dek-app.mobile-scroll-container,
@@ -30,22 +33,22 @@ body.mobile-fullscreen-scroll {
   height: 100% !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
-  overflow-y: auto !important;
+  overflow: hidden !important;
   overflow-x: hidden !important;
-  touch-action: pan-y !important;
-  -webkit-overflow-scrolling: touch !important;
-  overscroll-behavior-y: contain;
+  touch-action: auto !important;
+  overscroll-behavior: none !important;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* Ensure app-fullscreen never locks scrolling when in mobile mode */
+/* Keep the shell locked even when the Fullscreen API is active */
 html.app-fullscreen.mobile-device-mode,
 body.app-fullscreen.mobile-device-mode,
 html.app-fullscreen.mobile-fullscreen-scroll,
 body.app-fullscreen.mobile-fullscreen-scroll {
-  overflow-y: auto !important;
+  overflow: hidden !important;
   overflow-x: hidden !important;
-  overscroll-behavior: auto !important;
-  touch-action: pan-y !important;
+  overscroll-behavior: none !important;
+  touch-action: auto !important;
 }
 
 /* Override browser native user-agent stylesheet for :fullscreen when in mobile / touch */
@@ -56,10 +59,11 @@ body.app-fullscreen.mobile-fullscreen-scroll {
   body:fullscreen,
   html:-webkit-full-screen,
   body:-webkit-full-screen {
-    overflow-y: auto !important;
+    overflow: hidden !important;
     overflow-x: hidden !important;
-    touch-action: pan-y !important;
-    -webkit-overflow-scrolling: touch !important;
+    touch-action: auto !important;
+    overscroll-behavior: none !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   :fullscreen #dek-app,
@@ -69,10 +73,10 @@ body.app-fullscreen.mobile-fullscreen-scroll {
     height: 100% !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
-    overflow-y: auto !important;
+    overflow: hidden !important;
     overflow-x: hidden !important;
-    touch-action: pan-y !important;
-    -webkit-overflow-scrolling: touch !important;
+    touch-action: auto !important;
+    overscroll-behavior: none !important;
   }
 }
 

@@ -587,7 +587,7 @@ export default function App() {
       id="dek-app"
       className={`relative w-full select-none overflow-x-hidden ${
         isMobile
-          ? 'h-[100dvh] max-h-[100dvh] overflow-y-auto overscroll-y-contain mobile-scroll-container'
+          ? 'h-[100dvh] max-h-[100dvh] overflow-hidden overscroll-none mobile-scroll-container'
           : canScroll
           ? 'min-h-[100dvh] h-auto overflow-y-auto overscroll-y-contain'
           : 'h-screen overflow-hidden'
@@ -596,7 +596,7 @@ export default function App() {
       }`}
       style={{
         WebkitOverflowScrolling: 'touch',
-        touchAction: isMobile || canScroll ? 'pan-y' : undefined,
+        touchAction: isMobile ? undefined : canScroll ? 'pan-y' : undefined,
       }}
     >
       <AnimatePresence mode="wait" initial={false}>
@@ -606,7 +606,7 @@ export default function App() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 1.008, y: -4 }}
           transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-          className={`w-full ${isMobile ? 'min-h-full h-auto flex flex-col' : canScroll ? 'min-h-[100dvh] h-auto flex flex-col' : 'h-full flex flex-col overflow-hidden'}`}
+          className={`w-full ${isMobile ? 'h-full min-h-0 flex flex-col overflow-hidden' : canScroll ? 'min-h-[100dvh] h-auto flex flex-col' : 'h-full flex flex-col overflow-hidden'}`}
         >
           {/* 1. Welcome Screen */}
           {currentView === 'welcome' && (

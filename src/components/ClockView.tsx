@@ -580,7 +580,7 @@ export const ClockView: React.FC<ClockViewProps> = ({
       id="clock-view-container"
       className={`relative w-full flex flex-col items-center select-none transition-colors duration-700 bg-black ${
         isMobile
-          ? 'min-h-[100dvh] h-auto justify-between overflow-visible pb-24'
+          ? 'h-[100dvh] overflow-hidden pb-0'
           : canScroll
           ? 'min-h-screen justify-between overflow-y-auto overflow-x-hidden pb-16'
           : 'h-screen justify-center overflow-hidden pb-0'
