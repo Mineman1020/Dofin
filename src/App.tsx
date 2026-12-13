@@ -236,7 +236,10 @@ export default function App() {
 
   // Fullscreen State & Controller using multi-layered detection (Fullscreen API, CSS media queries, and window metrics)
   // For mobile users, scrolling is preserved even after entering fullscreen
-  const { isFullscreen, toggleFullscreen: handleToggleFullscreen } = useFullscreen(deviceMode === 'mobile');
+  const { isFullscreen, toggleFullscreen: handleToggleFullscreen } = useFullscreen(
+    deviceMode === 'mobile',
+    deviceMode === 'mobile'
+  );
 
   // User activity tracker for smooth auto-fading in ambient views
   const [isAppIdle, setIsAppIdle] = useState<boolean>(false);

@@ -76,7 +76,7 @@ export function isMobileDevice(): boolean {
  * Custom React hook for unified fullscreen state management and scroll locking.
  * For mobile devices, scrolling is strictly preserved even after entering fullscreen!
  */
-export function useFullscreen(isMobileOverride?: boolean) {
+export function useFullscreen(isMobileOverride?: boolean, autoRequestOnMobile = false) {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isWindowFullscreen());
 
   const applyScrollLock = useCallback((fullscreenActive: boolean) => {
@@ -202,6 +202,68 @@ export function useFullscreen(isMobileOverride?: boolean) {
       applyScrollLock(false);
     };
   }, [updateFullscreen, applyScrollLock]);
+
+  /**
+   * Mobile auto-fullscreen.
+   *
+   * Browsers only allow the Fullscreen API after a real user gesture, so the
+   * first tap/key press promotes the page to fullscreen (Android/desktop
+   * Chrome). iPhone Safari does not expose element fullscreen at all, so the
+   * call is simply skipped there — installed PWAs already run standalone.
+   */
+  useEffect(() => {
+    if (!autoRequestOnMobile || typeof document === 'undefined') return;
+
+    let standalone = false;
+    try {
+      standalone =
+        window.matchMedia?.('(display-mode: standalone)').matches === true ||
+        (navigator as any).standalone === true;
+    } catch {}
+    if (standalone || isWindowFullscreen()) return;
+
+    let cancelled = false;
+    let attempted = false;
+
+    const removeListeners = () => {
+      window.removeEventListener('click', requestFullscreen, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+
+    const requestFullscreen = async () => {
+      if (cancelled || attempted) return;
+      attempted = true;
+      removeListeners();
+
+      const docEl = (document.documentElement || document.body) as any;
+      try {
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen({ navigationUI: 'hide' });
+        } else if (docEl.webkitRequestFullscreen) {
+          await docEl.webkitRequestFullscreen();
+        } else if (docEl.msRequestFullscreen) {
+          await docEl.msRequestFullscreen();
+        }
+      } catch {
+        // Not supported / rejected (e.g. iPhone Safari): keep the normal window.
+      } finally {
+        setTimeout(updateFullscreen, 80);
+        setTimeout(updateFullscreen, 320);
+      }
+    };
+
+    const handleKeyDown = () => {
+      requestFullscreen();
+    };
+
+    window.addEventListener('click', requestFullscreen, true);
+    window.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      cancelled = true;
+      removeListeners();
+    };
+  }, [autoRequestOnMobile, updateFullscreen]);
 
   return { isFullscreen, toggleFullscreen };
 }
