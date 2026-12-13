@@ -544,15 +544,22 @@ export function subscribeToPartyMessages(
     },
     (err) => {
       console.warn('Error subscribing to party messages with query, falling back:', err);
-      // Fallback in case of index delay
-      return onSnapshot(messagesRef, (fSnap) => {
-        const sortedDocs = [...fSnap.docs].sort((a, b) => {
-          const aTime = new Date(a.data().createdAt).getTime();
-          const bTime = new Date(b.data().createdAt).getTime();
-          return aTime - bTime;
-        });
-        decryptAndNotify(sortedDocs);
-      });
+      // Fallback in case of index delay. Keep an error handler so a denied or
+      // offline listener never surfaces as an uncaught Firestore error.
+      return onSnapshot(
+        messagesRef,
+        (fSnap) => {
+          const sortedDocs = [...fSnap.docs].sort((a, b) => {
+            const aTime = new Date(a.data().createdAt).getTime();
+            const bTime = new Date(b.data().createdAt).getTime();
+            return aTime - bTime;
+          });
+          decryptAndNotify(sortedDocs);
+        },
+        (fallbackErr) => {
+          console.warn('Party chat is unavailable right now:', fallbackErr);
+        }
+      );
     }
   );
 }
@@ -682,18 +689,24 @@ export function subscribeToPartyPolls(
     },
     (err) => {
       console.warn('Error subscribing to party polls with query, falling back:', err);
-      return onSnapshot(pollsRef, (fSnap) => {
-        const sortedDocs = [...fSnap.docs].sort((a, b) => {
-          const aTime = new Date(a.data().createdAt).getTime();
-          const bTime = new Date(b.data().createdAt).getTime();
-          return bTime - aTime;
-        });
-        const list: PartyPoll[] = sortedDocs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<PartyPoll, 'id'>),
-        }));
-        onUpdate(list);
-      });
+      return onSnapshot(
+        pollsRef,
+        (fSnap) => {
+          const sortedDocs = [...fSnap.docs].sort((a, b) => {
+            const aTime = new Date(a.data().createdAt).getTime();
+            const bTime = new Date(b.data().createdAt).getTime();
+            return bTime - aTime;
+          });
+          const list: PartyPoll[] = sortedDocs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PartyPoll, 'id'>),
+          }));
+          onUpdate(list);
+        },
+        (fallbackErr) => {
+          console.warn('Party polls are unavailable right now:', fallbackErr);
+        }
+      );
     }
   );
 }
