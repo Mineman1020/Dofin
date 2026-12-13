@@ -565,7 +565,18 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
     FONT_OPTIONS.find((f) => f.id === (settings.fontFamily || 'outfit')) || FONT_OPTIONS[0];
 
   const baseCircleDiameter = settings.circleSize || 320;
-  const circleDiameter = deviceMode === 'mobile' ? Math.min(baseCircleDiameter, 250) : baseCircleDiameter;
+  // Short phones (iPhone SE/mini) need a slightly smaller ring so the play
+  // controls still sit above the fold inside the fixed viewport shell.
+  const mobileCircleCap =
+    typeof window !== 'undefined' && window.innerHeight > 0
+      ? window.innerHeight < 700
+        ? 210
+        : window.innerHeight < 790
+        ? 230
+        : 250
+      : 250;
+  const circleDiameter =
+    deviceMode === 'mobile' ? Math.min(baseCircleDiameter, mobileCircleCap) : baseCircleDiameter;
   const strokeWidth = settings.ringWidth || 8;
   const radius = Math.max(60, (circleDiameter - strokeWidth * 2 - 16) / 2);
   const circumference = 2 * Math.PI * radius;
@@ -1066,6 +1077,8 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
             ? 'px-2 pt-7 pb-0.5'
             : isLandscapeMobile
             ? 'px-2 pt-10 pb-1'
+            : isMobile
+            ? `px-4 sm:px-6 pb-6 sm:pb-8 ${screenSize.height < 720 ? 'pt-11' : 'pt-14 sm:pt-16'}`
             : 'px-4 sm:px-6 pt-14 sm:pt-16 pb-6 sm:pb-8'
         } ${
           isMobile ? 'min-h-0 justify-start overflow-y-auto overscroll-contain' : 'justify-center'
