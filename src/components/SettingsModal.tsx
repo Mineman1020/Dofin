@@ -50,6 +50,7 @@ import {
   CheckCircle2,
   Laptop,
   Smartphone,
+  ChevronDown,
 } from 'lucide-react';
 import {
   ClockSettings,
@@ -120,6 +121,43 @@ interface SettingsModalProps {
 
 type TabKey = 'clock' | 'pomodoro' | 'general';
 
+/**
+ * Mobile-only category index. Each existing settings section gets a stable id
+ * and the mobile UI shows one category at a time through a compact dropdown.
+ * PC renders every section as before (no filtering).
+ */
+const MOBILE_SETTINGS_CATEGORIES: Record<TabKey, Array<{ id: string; label: string }>> = {
+  clock: [
+    { id: 'clock-themes', label: 'Themes & Presets' },
+    { id: 'clock-colors', label: 'Font Colour & Mix' },
+    { id: 'clock-font', label: 'Typography' },
+    { id: 'clock-size', label: 'Digit Size' },
+    { id: 'clock-display', label: 'On-Screen Items' },
+    { id: 'clock-brightness', label: 'Brightness' },
+    { id: 'clock-wallpaper', label: 'Wallpaper & Standby' },
+    { id: 'clock-ambient', label: 'Ambient Moods' },
+    { id: 'clock-widgets', label: 'Desktop Widgets' },
+  ],
+  pomodoro: [
+    { id: 'pomo-themes', label: 'Colour Themes' },
+    { id: 'pomo-palette', label: 'Custom Palette' },
+    { id: 'pomo-ring', label: 'Ring & Meter' },
+    { id: 'pomo-font', label: 'Font & Circle Size' },
+    { id: 'pomo-durations', label: 'Durations' },
+    { id: 'pomo-automation', label: 'Auto-Start' },
+    { id: 'pomo-sounds', label: 'Sound Alerts' },
+    { id: 'pomo-ambient', label: 'Focus Atmospheres' },
+  ],
+  general: [
+    { id: 'general-device', label: 'Device Mode' },
+    { id: 'general-account', label: 'Profile & Cloud' },
+    { id: 'general-sounds', label: 'Ambient Sounds' },
+    { id: 'general-display', label: 'Display Care' },
+    { id: 'general-privacy', label: 'Privacy & Reset' },
+  ],
+};
+
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
@@ -149,6 +187,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setActiveTab(initialTab);
     }
   }, [isOpen, initialTab]);
+
+  // ----- Mobile-only settings layout -----
+  const isMobileSettings = deviceMode === 'mobile';
+  const mobileCategoryOptions = MOBILE_SETTINGS_CATEGORIES[activeTab];
+  const [mobileCategory, setMobileCategory] = useState<string>(mobileCategoryOptions[0].id);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const options = MOBILE_SETTINGS_CATEGORIES[activeTab];
+    setMobileCategory((prev) => (options.some((o) => o.id === prev) ? prev : options[0].id));
+  }, [isOpen, activeTab]);
+
+  // Never leave the mobile pane empty if a stale category survives a tab switch.
+  const activeMobileCategory = mobileCategoryOptions.some((c) => c.id === mobileCategory)
+    ? mobileCategory
+    : mobileCategoryOptions[0].id;
+
+  const mobileSectionClass = (id: string) =>
+    isMobileSettings && activeMobileCategory !== id ? ' hidden' : '';
   const [activeSoundPreviewPhase, setActiveSoundPreviewPhase] = useState<string | null>(null);
   const [previewPomoPhase, setPreviewPomoPhase] = useState<'work' | 'shortBreak' | 'longBreak'>('work');
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -648,26 +705,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   return (
     <div
       id="settings-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md animate-fadeIn ${
+        isMobileSettings ? 'p-0' : 'p-3 sm:p-5'
+      }`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         id="settings-modal-container"
-        className="w-full max-w-5xl xl:max-w-6xl max-h-[92vh] bg-neutral-900 border border-neutral-800 text-neutral-100 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className={`w-full bg-neutral-900 border border-neutral-800 text-neutral-100 shadow-2xl flex flex-col overflow-hidden ${
+          isMobileSettings
+            ? 'h-[100dvh] max-h-[100dvh] max-w-none rounded-none border-0'
+            : 'max-w-5xl xl:max-w-6xl max-h-[92vh] rounded-2xl'
+        }`}
+        style={
+          isMobileSettings
+            ? {
+                paddingTop: 'env(safe-area-inset-top)',
+                paddingLeft: 'env(safe-area-inset-left)',
+                paddingRight: 'env(safe-area-inset-right)',
+              }
+            : undefined
+        }
       >
         {/* Header with Dark Mode Toggle */}
-        <div className="flex items-center justify-between px-6 py-3.5 border-b border-neutral-800 bg-neutral-900/95">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-3.5 border-b border-neutral-800 bg-neutral-900/95">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/30">
               <Sliders className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white tracking-tight">
-                Desk Clock Settings
+              <h2 className="text-sm sm:text-base font-semibold text-white tracking-tight">
+                {isMobileSettings ? 'Settings' : 'Desk Clock Settings'}
               </h2>
-              <p className="text-[11px] text-neutral-400">
+              <p className={`text-[11px] text-neutral-400 ${isMobileSettings ? 'hidden' : ''}`}>
                 Live preview & customizable clocks, sounds, and intervals
               </p>
             </div>
@@ -706,53 +778,66 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-neutral-800 bg-neutral-950/60 px-6 pt-2">
+        <div className="flex border-b border-neutral-800 bg-neutral-950/60 px-2 sm:px-6 pt-2 overflow-x-auto overscroll-x-contain settings-tabs-scroll">
           <button
             id="tab-clock-btn"
             onClick={() => setActiveTab('clock')}
-            className={`flex items-center gap-2 pb-3 px-3 text-xs font-medium border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-2 pb-3 px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap border-b-2 transition-all cursor-pointer ${
               activeTab === 'clock'
                 ? 'border-amber-400 text-amber-400'
                 : 'border-transparent text-neutral-400 hover:text-neutral-200'
             }`}
           >
             <Palette className="w-3.5 h-3.5" />
-            <span>Clock & Appearance</span>
+            <span>{isMobileSettings ? 'Clock' : 'Clock & Appearance'}</span>
           </button>
           <button
             id="tab-pomodoro-btn"
             onClick={() => setActiveTab('pomodoro')}
-            className={`flex items-center gap-2 pb-3 px-3 text-xs font-medium border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-2 pb-3 px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap border-b-2 transition-all cursor-pointer ${
               activeTab === 'pomodoro'
                 ? 'border-amber-400 text-amber-400'
                 : 'border-transparent text-neutral-400 hover:text-neutral-200'
             }`}
           >
             <Timer className="w-3.5 h-3.5" />
-            <span>Pomodoro & Sound Alerts</span>
+            <span>{isMobileSettings ? 'Pomodoro' : 'Pomodoro & Sound Alerts'}</span>
           </button>
           <button
             id="tab-general-btn"
             onClick={() => setActiveTab('general')}
-            className={`flex items-center gap-2 pb-3 px-3 text-xs font-medium border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-2 pb-3 px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap border-b-2 transition-all cursor-pointer ${
               activeTab === 'general'
                 ? 'border-amber-400 text-amber-400'
                 : 'border-transparent text-neutral-400 hover:text-neutral-200'
             }`}
           >
             <Volume2 className="w-3.5 h-3.5" />
-            <span>Audio, Profile & Account</span>
+            <span>{isMobileSettings ? 'Audio & Account' : 'Audio, Profile & Account'}</span>
           </button>
         </div>
 
+        {/* Body: on mobile the preview becomes a compact left rail and the
+            settings pane on the right. PC keeps the original stacked flow. */}
+        <div
+          id="settings-modal-body"
+          className={isMobileSettings ? 'flex-1 min-h-0 flex flex-row' : 'contents'}
+        >
         {/* LIVE REAL-TIME PREVIEW CONTAINER */}
-        <div className="px-6 pt-4 pb-3 bg-neutral-950/60 border-b border-neutral-800/80">
-              <div className="flex items-center justify-between mb-2">
+        <div
+          id="settings-preview-pane"
+          className={
+            isMobileSettings
+              ? 'w-[38%] max-w-[195px] shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain border-r border-neutral-800 bg-neutral-950/60 px-2 py-2'
+              : 'px-6 pt-4 pb-3 bg-neutral-950/60 border-b border-neutral-800/80'
+          }
+        >
+              <div className={isMobileSettings ? 'flex flex-col items-start gap-1 mb-1.5' : 'flex items-center justify-between mb-2'}>
                 <span className="text-[11px] font-mono tracking-wider text-amber-400 uppercase flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Live Visual Preview (Updates Instantly)</span>
+                  <span>{isMobileSettings ? 'Preview' : 'Live Visual Preview (Updates Instantly)'}</span>
                 </span>
-                <span className="text-[10px] text-neutral-400 font-mono">
+                <span className={`text-[10px] text-neutral-400 font-mono ${isMobileSettings ? 'hidden' : ''}`}>
                   {activeTab === 'clock'
                     ? `${
                         clockSettings.colorMode === 'gradient'
@@ -771,7 +856,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div
                 id="settings-live-preview-box"
-                className="w-full rounded-2xl p-4 transition-all duration-300 border border-neutral-700/80 shadow-inner flex flex-col items-center justify-center text-center overflow-hidden min-h-[140px] relative"
+                className={`w-full rounded-2xl transition-all duration-300 border border-neutral-700/80 shadow-inner flex flex-col items-center justify-center text-center overflow-hidden relative ${
+                  isMobileSettings ? 'p-2 min-h-[110px]' : 'p-4 min-h-[140px]'
+                }`}
                 style={{
                   backgroundColor:
                     activeTab === 'pomodoro'
@@ -845,7 +932,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div
                       className="transform scale-[0.72] sm:scale-85 origin-center my-1 max-w-full flex items-center justify-center transition-all duration-200"
                       style={{
-                        transform: `scale(${(0.85 * (FONT_OPTICAL_SCALES[clockSettings.fontFamily] || 1.0)).toFixed(3)})`,
+                        transform: `scale(${((isMobileSettings ? 0.62 : 0.85) * (FONT_OPTICAL_SCALES[clockSettings.fontFamily] || 1.0)).toFixed(3)})`,
                         transformOrigin: 'center center',
                       }}
                     >
@@ -887,7 +974,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
 
                     {clockSettings.showQuote && clockSettings.quoteText && (
-                      <div className="text-[11px] opacity-75 italic mt-2 max-w-sm truncate font-sans">
+                      <div className={`text-[11px] opacity-75 italic mt-2 truncate font-sans ${isMobileSettings ? 'w-full max-w-full' : 'max-w-sm'}`}>
                         &ldquo;{clockSettings.quoteText}&rdquo;
                       </div>
                     )}
@@ -895,7 +982,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 ) : activeTab === 'pomodoro' ? (
               <div className="w-full flex flex-col items-center gap-3">
                 {/* Interactive Phase Preview Switcher */}
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/25 border border-white/10">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-xl bg-black/25 border border-white/10">
                   <button
                     id="preview-pomo-phase-work"
                     type="button"
@@ -1019,7 +1106,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {/* Meter Specs Badges */}
                   <div className="flex flex-col items-start gap-1.5 text-left text-xs">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] opacity-75 font-sans">Active Color:</span>
+                      <span className="text-[11px] opacity-75 font-sans whitespace-nowrap">Active Color:</span>
                       <div className="flex items-center gap-1 font-mono text-[11px] font-bold">
                         <span
                           className="w-3 h-3 rounded-full border border-white/20 inline-block shadow-sm"
@@ -1043,16 +1130,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-4 py-2">
-                <div className="text-left font-sans">
+              <div className={`flex items-center justify-center ${isMobileSettings ? 'flex-col gap-2 py-1' : 'gap-4 py-2'}`}>
+                <div className={`font-sans ${isMobileSettings ? 'text-center' : 'text-left'}`}>
                   <span className="text-xs opacity-75 block">Profile & Audio Setup</span>
-                  <span className="text-base font-bold">{userName || 'Friend'}</span>
+                  <span className="text-base font-bold break-words">{userName || 'Friend'}</span>
                 </div>
-                <div className="h-6 w-px bg-neutral-700" />
+                {!isMobileSettings && <div className="h-6 w-px bg-neutral-700" />}
                 <button
                   type="button"
                   onClick={() => playHourlyChime()}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 flex items-center gap-1.5 cursor-pointer"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 flex items-center justify-center gap-1.5 cursor-pointer ${isMobileSettings ? 'w-full' : ''}`}
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>Test Audio Chime</span>
@@ -1062,13 +1149,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* Tab Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm">
+        {/* Settings content pane (mobile: right side, one category at a time) */}
+        <div
+          id="settings-content-pane"
+          className={isMobileSettings ? 'flex-1 min-w-0 min-h-0 flex flex-col bg-neutral-900' : 'contents'}
+        >
+          {isMobileSettings && (
+            <div className="shrink-0 border-b border-neutral-800 bg-neutral-900 px-2 py-2">
+              <label
+                htmlFor="settings-mobile-category"
+                className="mb-1 block text-[10px] font-mono uppercase tracking-wider text-amber-400"
+              >
+                Settings Category
+              </label>
+              <div className="relative">
+                <select
+                  id="settings-mobile-category"
+                  value={activeMobileCategory}
+                  onChange={(e) => setMobileCategory(e.target.value)}
+                  className="w-full appearance-none rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 py-2 pr-8 text-xs font-medium text-neutral-100 focus:border-amber-400 focus:outline-none cursor-pointer"
+                >
+                  {mobileCategoryOptions.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+              </div>
+            </div>
+          )}
+
+          {/* Tab Content Body */}
+          <div
+            className={
+              isMobileSettings
+                ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4 text-sm'
+                : 'flex-1 overflow-y-auto p-6 space-y-6 text-sm'
+            }
+          >
           {/* TAB 1: CLOCK & APPEARANCE */}
           {activeTab === 'clock' && (
             <div className="space-y-6">
               {/* STANDBY DESKTOP WIDGETS (Placement & Sizing Customization) */}
-              <div className="p-5 rounded-2xl bg-neutral-950/80 border border-neutral-800 space-y-5 shadow-xl">
+              <div className={`p-5 rounded-2xl bg-neutral-950/80 border border-neutral-800 space-y-5 shadow-xl${mobileSectionClass('clock-widgets')}`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-800 pb-4">
                   <div>
                     <label className="text-xs font-semibold text-neutral-100 uppercase tracking-wider flex items-center gap-2">
@@ -1560,7 +1684,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* AMBIENT THEMES SECTION */}
-              <div className="space-y-4 p-4 rounded-2xl bg-neutral-950/80 border border-amber-500/20 shadow-lg">
+              <div className={`space-y-4 p-4 rounded-2xl bg-neutral-950/80 border border-amber-500/20 shadow-lg${mobileSectionClass('clock-ambient')}`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <label className="text-xs font-semibold text-neutral-100 uppercase tracking-wider flex items-center gap-2">
@@ -1744,7 +1868,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Theme Presets */}
-              <div className="space-y-3">
+              <div className={`space-y-3${mobileSectionClass('clock-themes')}`}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Palette className="w-3.5 h-3.5 text-amber-400" />
@@ -1826,7 +1950,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* 4. FONT COLOR & MULTI-COLOR MIX COMBOS (Requirement 4) */}
-              <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-4">
+              <div className={`p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-4${mobileSectionClass('clock-colors')}`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-800 pb-3">
                   <div>
                     <label className="text-xs font-semibold text-neutral-100 uppercase tracking-wider flex items-center gap-2">
@@ -2079,7 +2203,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Extended Typography & Font Picker (13 Fonts) */}
-              <div className="space-y-3">
+              <div className={`space-y-3${mobileSectionClass('clock-font')}`}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Type className="w-3.5 h-3.5 text-amber-400" />
@@ -2126,7 +2250,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Digit Size & Scale */}
-              <div className="space-y-3">
+              <div className={`space-y-3${mobileSectionClass('clock-size')}`}>
                 <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-amber-400" />
                   <span>Digit Size On Screen</span>
@@ -2153,7 +2277,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* What to see on screen */}
-              <div className="space-y-3">
+              <div className={`space-y-3${mobileSectionClass('clock-display')}`}>
                 <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Eye className="w-3.5 h-3.5 text-amber-400" />
                   <span>What to See on Screen</span>
@@ -2315,7 +2439,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Brightness Dimmer */}
-              <div className="p-4 bg-neutral-950 rounded-xl border border-neutral-800 space-y-2">
+              <div className={`p-4 bg-neutral-950 rounded-xl border border-neutral-800 space-y-2${mobileSectionClass('clock-brightness')}`}>
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Sun className="w-3.5 h-3.5 text-amber-400" />
@@ -2338,7 +2462,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* STANDBY MODE & iOS 26 VISUAL CUSTOMIZATION SUITE */}
-              <div className="space-y-5 p-4 rounded-2xl bg-neutral-950 border border-sky-500/25 shadow-xl">
+              <div className={`space-y-5 p-4 rounded-2xl bg-neutral-950 border border-sky-500/25 shadow-xl${mobileSectionClass('clock-wallpaper')}`}>
                 {/* Header & Storage Capacity */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-800 pb-3">
                   <div>
@@ -2349,7 +2473,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <h3 className="text-xs font-semibold text-white uppercase tracking-wider">
                         Standby Clock & iOS 26 Customization
                       </h3>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/30">
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/30 ${isMobileSettings ? 'hidden' : ''}`}>
                         iOS 26 Style
                       </span>
                     </div>
@@ -2887,7 +3011,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'pomodoro' && (
             <div className="space-y-6">
               {/* SECTION: POMODORO FOCUS ATMOSPHERES */}
-              <div className="space-y-3 p-4 rounded-2xl bg-neutral-950/80 border border-amber-500/20 shadow-lg">
+              <div className={`space-y-3 p-4 rounded-2xl bg-neutral-950/80 border border-amber-500/20 shadow-lg${mobileSectionClass('pomo-ambient')}`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <label className="text-xs font-semibold text-neutral-100 uppercase tracking-wider flex items-center gap-2">
@@ -3083,7 +3207,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* SECTION 1: POMODORO COLOR THEMES */}
-              <div className="space-y-3">
+              <div className={`space-y-3${mobileSectionClass('pomo-themes')}`}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Palette className="w-3.5 h-3.5 text-amber-400" />
@@ -3186,7 +3310,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* SECTION 2: POMODORO METER & PROGRESS RING STYLING */}
-              <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-4">
+              <div className={`p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-4${mobileSectionClass('pomo-ring')}`}>
                 <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-amber-400" />
                   <span>Meter & Progress Ring Styling</span>
@@ -3280,7 +3404,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* SECTION 3: FINE-TUNE POMODORO PALETTE (CUSTOM COLOR PICKERS) */}
-              <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-4">
+              <div className={`p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-4${mobileSectionClass('pomo-palette')}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
                     Fine-tune Pomodoro Palette (Hex & Color Pickers)
@@ -3419,7 +3543,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Pomodoro Appearance: Font & Circle Size */}
-              <div className="space-y-4">
+              <div className={`space-y-4${mobileSectionClass('pomo-font')}`}>
                 <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Palette className="w-3.5 h-3.5 text-amber-400" />
                   <span>Pomodoro Timer Appearance</span>
@@ -3600,7 +3724,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Durations */}
-              <div className="space-y-4">
+              <div className={`space-y-4${mobileSectionClass('pomo-durations')}`}>
                 <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
                   Interval Durations
                 </span>
@@ -3681,7 +3805,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* AUTO-START AUTOMATION OPTIONS */}
-              <div className="space-y-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
+              <div className={`space-y-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800${mobileSectionClass('pomo-automation')}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5 text-amber-400" />
@@ -3790,7 +3914,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* SOUND ALERTS CUSTOMIZATION & UPLOAD */}
-              <div className="space-y-4">
+              <div className={`space-y-4${mobileSectionClass('pomo-sounds')}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Music className="w-3.5 h-3.5 text-amber-400" />
@@ -4011,7 +4135,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Account & Cloud Sync Section */}
               <div
                 id="settings-account-card"
-                className="p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-4 shadow-sm relative overflow-hidden"
+                className={`p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-4 shadow-sm relative overflow-hidden${mobileSectionClass('general-account')}`}
               >
                 {/* Subtle Glow */}
                 <div className="absolute top-0 right-0 w-36 h-36 bg-amber-500/5 rounded-full blur-2xl pointer-events-none" />
@@ -4213,7 +4337,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Device Optimization Mode Selector */}
-              <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3">
+              <div className={`p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3${mobileSectionClass('general-device')}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                     {deviceMode === 'mobile' ? (
@@ -4223,7 +4347,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     )}
                     <span>Current Device Layout Optimization</span>
                   </span>
-                  <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
+                  <span className={`text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20 ${isMobileSettings ? 'hidden' : ''}`}>
                     {deviceMode === 'mobile' ? 'Mobile Mode' : 'PC Desktop Mode'}
                   </span>
                 </div>
@@ -4272,7 +4396,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Ambient Sounds */}
-              <div className="space-y-3">
+              <div className={`space-y-3${mobileSectionClass('general-sounds')}`}>
                 <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Volume2 className="w-3.5 h-3.5 text-amber-400" />
                   <span>Clock Audio & Chimes</span>
@@ -4324,7 +4448,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Display Care */}
-              <div className="space-y-2">
+              <div className={`space-y-2${mobileSectionClass('general-display')}`}>
                 <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                   <span>Display & Layout</span>
@@ -4375,7 +4499,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Privacy & Party Stats Sharing */}
-              <div className="space-y-2">
+              <div className={`space-y-2${mobileSectionClass('general-privacy')}`}>
                 <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-amber-400" />
                   <span>Privacy & Study Parties</span>
@@ -4405,7 +4529,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Startup Reveal Replay */}
               {onReplayIntro && (
-                <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
+                <div className={`pt-4 border-t border-neutral-800 flex items-center justify-between${mobileSectionClass('general-privacy')}`}>
                   <div>
                     <span className="text-xs font-semibold text-neutral-200 block">
                       Startup Intro
@@ -4427,7 +4551,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
 
               {/* Reset to defaults */}
-              <div className="pt-4 border-t border-neutral-800 flex justify-end">
+              <div className={`pt-4 border-t border-neutral-800 flex justify-end${mobileSectionClass('general-privacy')}`}>
                 <button
                   id="reset-defaults-btn"
                   onClick={() => {
@@ -4444,16 +4568,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
         </div>
+        </div>
+        </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-neutral-800 bg-neutral-900/95 flex justify-between items-center">
-          <span className="text-[11px] text-neutral-500">
+        <div
+          className={`border-t border-neutral-800 bg-neutral-900/95 flex justify-between items-center ${
+            isMobileSettings ? 'px-3 py-2 gap-2' : 'px-6 py-3.5'
+          }`}
+          style={isMobileSettings ? { paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' } : undefined}
+        >
+          <span className={`text-[11px] text-neutral-500 ${isMobileSettings ? 'hidden' : ''}`}>
             Changes are saved automatically to your device
           </span>
           <button
             id="settings-done-btn"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-semibold tracking-wide transition-all cursor-pointer shadow-md"
+            className={`px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-semibold tracking-wide transition-all cursor-pointer shadow-md ${
+              isMobileSettings ? 'w-full' : ''
+            }`}
           >
             Done
           </button>
