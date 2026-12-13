@@ -35,6 +35,38 @@ import { encryptChatMessage, decryptChatMessage } from './crypto';
 const MY_PARTIES_KEY = 'desk_clock_saved_parties';
 const ACTIVE_PARTY_ID_KEY = 'desk_clock_active_party_id';
 
+/**
+ * Firestore rejects documents containing `undefined` (including nested fields).
+ * Legacy stats or optional profile values can be undefined, so every outbound
+ * payload is cleaned first. Firestore sentinels such as `increment()` are
+ * objects with a non-plain prototype and are preserved untouched.
+ */
+export function sanitizeForFirestore<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => {
+      const cleaned = sanitizeForFirestore(item);
+      return cleaned === undefined ? (null as unknown as T) : cleaned;
+    }) as unknown as T;
+  }
+  if (typeof value === 'number') {
+    return (Number.isFinite(value) ? value : 0) as unknown as T;
+  }
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const cleaned: Record<string, unknown> = {};
+    Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+      if (item === undefined) return;
+      cleaned[key] = sanitizeForFirestore(item);
+    });
+    return cleaned as T;
+  }
+  return value;
+}
+
+const toStatNumber = (value: unknown): number => {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
 // Check if user has opted into sharing stats with party members
 export function getIsStatsSharingAllowed(): boolean {
   try {
@@ -62,13 +94,13 @@ export function getLocalStatsSnapshot(): MemberStatsSnapshot {
     const streak = getConsecutiveDayStreak();
 
     return {
-      todayFocusMinutes: today.focusMinutes,
-      allTimeFocusMinutes: allTime,
-      previousFocusMinutes: previous,
-      weeklyFocusMinutes: weekly.totalFocusMinutes,
-      currentStreak: streak,
-      tasksCompleted: weekly.totalTasksCompleted,
-      completedPomodoros: today.completedSessions,
+      todayFocusMinutes: toStatNumber(today.focusMinutes),
+      allTimeFocusMinutes: toStatNumber(allTime),
+      previousFocusMinutes: toStatNumber(previous),
+      weeklyFocusMinutes: toStatNumber(weekly.totalFocusMinutes),
+      currentStreak: toStatNumber(streak),
+      tasksCompleted: toStatNumber(weekly.totalTasksCompleted),
+      completedPomodoros: toStatNumber(today.completedSessions),
     };
   } catch {
     return {
@@ -156,7 +188,7 @@ export async function createParty(input: CreatePartyInput): Promise<Party> {
     memberCount: 1,
   };
 
-  await setDoc(partyRef, partyData);
+  await setDoc(partyRef, sanitizeForFirestore(partyData));
 
   // Add creator as the initial member
   const memberRef = doc(db, 'parties', partyId, 'members', userId);
@@ -179,7 +211,7 @@ export async function createParty(input: CreatePartyInput): Promise<Party> {
     shareStats,
     ...(shareStats ? { statsSnapshot } : {}),
   };
-  await setDoc(memberRef, memberData);
+  await setDoc(memberRef, sanitizeForFirestore(memberData));
 
   savePartyId(partyId);
   setActivePartyId(partyId);
@@ -228,7 +260,7 @@ export async function joinParty(code: string, userName: string): Promise<Party> 
       shareStats,
       ...(shareStats ? { statsSnapshot } : {}),
     };
-    await setDoc(memberRef, memberData);
+    await setDoc(memberRef, sanitizeForFirestore(memberData));
 
     // Update member count
     try {
@@ -240,12 +272,12 @@ export async function joinParty(code: string, userName: string): Promise<Party> 
     }
   } else {
     // Refresh user name, stats, and last active
-    await updateDoc(memberRef, {
+    await updateDoc(memberRef, sanitizeForFirestore({
       name: userName.trim() || existingMemberSnap.data()?.name || 'Focus Friend',
       lastActiveAt: new Date().toISOString(),
       shareStats,
       ...(shareStats ? { statsSnapshot } : {}),
-    });
+    }));
   }
 
   savePartyId(partyId);
@@ -369,7 +401,7 @@ export async function syncFocusTimeToParties(
         ? increment(Math.max(0, minutesToAdd))
         : Math.max(0, minutesToAdd);
 
-      await updateDoc(memberRef, {
+      await updateDoc(memberRef, sanitizeForFirestore({
         dailyFocusMinutes: dailyUpdate,
         lastFocusDate: todayKey,
         totalFocusMinutes: increment(Math.max(0, minutesToAdd)),
@@ -378,7 +410,7 @@ export async function syncFocusTimeToParties(
         lastActiveAt: new Date().toISOString(),
         shareStats,
         ...(shareStats ? { statsSnapshot } : {}),
-      });
+      }));
     } catch (e) {
       console.warn(`Could not sync focus minutes to party ${partyId}:`, e);
     }
@@ -397,12 +429,12 @@ export async function updatePartyMemberStatus(
   for (const partyId of partyIds) {
     try {
       const memberRef = doc(db, 'parties', partyId, 'members', userId);
-      await updateDoc(memberRef, {
+      await updateDoc(memberRef, sanitizeForFirestore({
         currentStatus: status,
         lastActiveAt: new Date().toISOString(),
         shareStats,
         ...(shareStats ? { statsSnapshot } : {}),
-      });
+      }));
     } catch (e) {
       // Ignored if offline or not member
     }
@@ -467,7 +499,7 @@ export async function sendPartyMessage(
     isEncrypted,
   };
 
-  await setDoc(messageDoc, messageData);
+  await setDoc(messageDoc, sanitizeForFirestore(messageData));
   // Return message with local decrypted plaintext for instant user experience
   return { ...messageData, text: cleanText };
 }
@@ -566,7 +598,7 @@ export async function createPartyPoll(
     totalVotes: 0,
   };
 
-  await setDoc(pollDoc, pollData);
+  await setDoc(pollDoc, sanitizeForFirestore(pollData));
 
   // Send an automated announcement in chat so everyone sees the decision poll
   try {
@@ -617,10 +649,10 @@ export async function votePartyPoll(
     };
   });
 
-  await updateDoc(pollRef, {
+  await updateDoc(pollRef, sanitizeForFirestore({
     options: updatedOptions,
     totalVotes,
-  });
+  }));
 }
 
 // Close a poll once a decision has been reached

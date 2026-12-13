@@ -36,8 +36,28 @@ export function formatDateKey(d: Date): string {
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+type DayStatsValues = { focusMinutes: number; completedSessions: number; tasksCompleted: number };
+
+/**
+ * Older/cloud-restored daily stats can miss fields (for example an entry saved
+ * before `completedSessions` existed). Firestore rejects `undefined` values, so
+ * every read is normalised to a complete numeric record.
+ */
+function normalizeDayStats(value: unknown): DayStatsValues {
+  const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const toNumber = (v: unknown) => {
+    const n = typeof v === 'number' ? v : Number(v);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  return {
+    focusMinutes: toNumber(record.focusMinutes),
+    completedSessions: toNumber(record.completedSessions),
+    tasksCompleted: toNumber(record.tasksCompleted),
+  };
+}
+
 // Get all logged stats from localStorage
-export function getStoredDailyStats(): Record<string, { focusMinutes: number; completedSessions: number; tasksCompleted: number }> {
+export function getStoredDailyStats(): Record<string, DayStatsValues> {
   try {
     const raw = localStorage.getItem(STATS_STORAGE_KEY);
     if (!raw) {
@@ -46,7 +66,20 @@ export function getStoredDailyStats(): Record<string, { focusMinutes: number; co
       localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(seeded));
       return seeded;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const normalized: Record<string, DayStatsValues> = {};
+    Object.keys(parsed).forEach((key) => {
+      normalized[key] = normalizeDayStats(parsed[key]);
+    });
+    const serialized = JSON.stringify(normalized);
+    if (serialized !== raw) {
+      // Heal legacy entries so every later read is safe and complete.
+      localStorage.setItem(STATS_STORAGE_KEY, serialized);
+    }
+    return normalized;
   } catch (e) {
     console.error('Error reading stats from storage', e);
     return {};
@@ -82,8 +115,7 @@ function seedInitialWeekStats(): Record<string, { focusMinutes: number; complete
     
     // If date is in the future relative to today, give 0 or light baseline
     if (d > today && formatDateKey(d) !== formatDateKey(today)) {
-      result[key] = { focusMin: 0, sessions: 0, tasksCompleted: 0 } as any;
-      result[key].focusMinutes = 0;
+      result[key] = { focusMinutes: 0, completedSessions: 0, tasksCompleted: 0 };
     } else {
       const template = baselineTemplate[i] || { focusMin: 45, sessions: 2, tasks: 2 };
       result[key] = {
@@ -274,11 +306,11 @@ export function formatMinutesHuman(totalMinutes: number): string {
 }
 
 // Get stats for today specifically
-export function getTodayStats(): { focusMinutes: number; completedSessions: number; tasksCompleted: number } {
+export function getTodayStats(): DayStatsValues {
   try {
     const stats = getStoredDailyStats();
     const todayKey = formatDateKey(new Date());
-    return stats[todayKey] || { focusMinutes: 0, completedSessions: 0, tasksCompleted: 0 };
+    return normalizeDayStats(stats[todayKey]);
   } catch (e) {
     console.debug('Error getting today stats:', e);
     return { focusMinutes: 0, completedSessions: 0, tasksCompleted: 0 };
