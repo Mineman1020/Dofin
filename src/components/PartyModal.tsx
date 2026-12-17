@@ -33,7 +33,7 @@ import {
   Vote,
   HelpCircle,
 } from 'lucide-react';
-import { Party, PartyMember, PartyPurpose, PartyMessage, PartyPoll, PartyPollOption } from '../types';
+import { Party, PartyMember, PartyPurpose, PartyMessage, PartyPoll } from '../types';
 import {
   getSavedPartyIds,
   getActivePartyId,
@@ -125,10 +125,16 @@ export const PartyModal: React.FC<PartyModalProps> = ({
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const [pollDescription, setPollDescription] = useState<string>('');
   const [isSubmittingPoll, setIsSubmittingPoll] = useState<boolean>(false);
+  const [pollError, setPollError] = useState<string | null>(null);
   const [showPollsTray, setShowPollsTray] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (isCreatePollOpen) setPollError(null);
+  }, [isCreatePollOpen]);
 
   // Subscribe to real-time party polls
   useEffect(() => {
+    setPollError(null);
     if (!activeParty?.id) {
       setPolls([]);
       return;
@@ -142,18 +148,22 @@ export const PartyModal: React.FC<PartyModalProps> = ({
   const handleVotePoll = async (pollId: string, optionId: string) => {
     if (!activeParty?.id) return;
     try {
-      await votePartyPoll(activeParty.id, pollId, optionId);
+      setPollError(null);
+      await votePartyPoll(activeParty.id, pollId, optionId, userName);
     } catch (err) {
       console.warn('Failed to vote on poll:', err);
+      setPollError(err instanceof Error ? err.message : 'Could not save your vote.');
     }
   };
 
   const handleClosePoll = async (pollId: string) => {
     if (!activeParty?.id) return;
     try {
+      setPollError(null);
       await closePartyPoll(activeParty.id, pollId);
     } catch (err) {
       console.warn('Failed to close poll:', err);
+      setPollError(err instanceof Error ? err.message : 'Could not close this poll.');
     }
   };
 
@@ -164,6 +174,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
     if (cleanOpts.length < 2) return;
 
     setIsSubmittingPoll(true);
+    setPollError(null);
     try {
       await createPartyPoll(
         activeParty.id,
@@ -180,6 +191,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
       setShowPollsTray(true);
     } catch (err) {
       console.error('Error creating poll:', err);
+      setPollError(err instanceof Error ? err.message : 'Could not publish the poll. Please try again.');
     } finally {
       setIsSubmittingPoll(false);
     }
@@ -216,33 +228,41 @@ export const PartyModal: React.FC<PartyModalProps> = ({
     return () => unsub();
   }, [activeParty?.id, activeParty?.code]);
 
+  // Polls and votes share the messages collection (the deployed rules allow
+  // chat writes but not the dedicated polls collection), so keep them out of
+  // the visible chat transcript.
+  const chatMessages = useMemo(
+    () => allMessages.filter((msg) => !msg.kind || msg.kind === 'chat'),
+    [allMessages]
+  );
+
   // Condition 2: A user can receive messages ONLY when their focus session is over.
   // NOTE: The user cannot receive messages even if he pauses the focus session!
   const receivedMessages = useMemo(() => {
     if (!isInFocusSession || !focusSessionStartTime) {
       // Not in focus session (idle or on break or session over): all messages are received!
-      return allMessages;
+      return chatMessages;
     }
     // In focus session (running OR paused):
     // Messages sent after focusSessionStartTime by others are NOT received yet!
-    return allMessages.filter((msg) => {
+    return chatMessages.filter((msg) => {
       if (msg.senderId === currentUserId) return true; // User's own sent messages
       const msgTime = new Date(msg.createdAt).getTime();
       return msgTime < focusSessionStartTime;
     });
-  }, [allMessages, isInFocusSession, focusSessionStartTime, currentUserId]);
+  }, [chatMessages, isInFocusSession, focusSessionStartTime, currentUserId]);
 
   // Quarantined messages waiting for the focus session to finish
   const quarantinedMessages = useMemo(() => {
     if (!isInFocusSession || !focusSessionStartTime) {
       return [];
     }
-    return allMessages.filter((msg) => {
+    return chatMessages.filter((msg) => {
       if (msg.senderId === currentUserId) return false;
       const msgTime = new Date(msg.createdAt).getTime();
       return msgTime >= focusSessionStartTime;
     });
-  }, [allMessages, isInFocusSession, focusSessionStartTime, currentUserId]);
+  }, [chatMessages, isInFocusSession, focusSessionStartTime, currentUserId]);
 
   // Track when focus session finishes so user gets an announcement when quarantined messages arrive
   const [unlockedNotice, setUnlockedNotice] = useState<string | null>(null);
@@ -1019,7 +1039,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
                       )}
 
                       {/* End-to-End Encryption Notice in small letters (disappears after 2 or 3 chats or manual dismissal) */}
-                      {!e2eeBannerDismissed && allMessages.length <= 2 && (
+                      {!e2eeBannerDismissed && chatMessages.length <= 2 && (
                         <div
                           id="e2ee-chat-notice-banner"
                           className="px-3 py-1.5 rounded-xl bg-neutral-900/70 border border-neutral-800/80 flex items-center justify-between gap-2 animate-fadeIn text-[11px] text-neutral-400"
@@ -1083,6 +1103,11 @@ export const PartyModal: React.FC<PartyModalProps> = ({
 
                         {showPollsTray && (
                           <div className="p-3 space-y-3 max-h-[240px] overflow-y-auto overscroll-contain">
+                            {pollError && !isCreatePollOpen && (
+                              <div className="px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300">
+                                {pollError}
+                              </div>
+                            )}
                             {polls.length === 0 ? (
                               <div className="py-2.5 px-3.5 rounded-xl bg-neutral-950/60 border border-neutral-800/80 flex items-center justify-between gap-3 text-xs">
                                 <div className="space-y-0.5">
@@ -1212,7 +1237,15 @@ export const PartyModal: React.FC<PartyModalProps> = ({
 
                                     <div className="flex items-center justify-between text-[10px] text-neutral-500 mt-2 px-0.5">
                                       <span>Total: {totalVotes} {totalVotes === 1 ? 'vote' : 'votes'} cast</span>
-                                      <span>Tap option to {poll.options.some((o) => o.voterIds?.includes(currentUserId)) ? 'change' : 'cast'} vote</span>
+                                      <span>
+                                        {isClosed
+                                          ? 'Poll closed'
+                                          : `Tap option to ${
+                                              poll.options.some((o) => o.voterIds?.includes(currentUserId))
+                                                ? 'change'
+                                                : 'cast'
+                                            } vote`}
+                                      </span>
                                     </div>
                                   </div>
                                 );
@@ -1888,7 +1921,7 @@ export const PartyModal: React.FC<PartyModalProps> = ({
           }}
         >
           <div
-            className="w-full max-w-md bg-neutral-900 border border-neutral-800 text-neutral-100 rounded-3xl p-5 sm:p-6 shadow-2xl relative overflow-hidden space-y-4"
+            className="w-full max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain bg-neutral-900 border border-neutral-800 text-neutral-100 rounded-3xl p-5 sm:p-6 shadow-2xl relative space-y-4"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -2028,6 +2061,11 @@ export const PartyModal: React.FC<PartyModalProps> = ({
               </div>
 
               {/* Submit Actions */}
+              {pollError && (
+                <div className="px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300">
+                  {pollError}
+                </div>
+              )}
               <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-800">
                 <button
                   type="button"

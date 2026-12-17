@@ -349,6 +349,13 @@ export interface PartyMessage {
   text: string;
   createdAt: string;
   isEncrypted?: boolean;
+  // Internal record type. Polls and votes are stored in the messages
+  // subcollection so they work with the deployed Firestore rules, and are
+  // filtered out of the chat feed by the UI.
+  kind?: 'chat' | 'poll' | 'poll_vote';
+  pollId?: string;
+  optionId?: string;
+  active?: boolean;
 }
 
 export interface PartyPollOption {

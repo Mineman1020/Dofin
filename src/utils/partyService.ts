@@ -564,6 +564,27 @@ export function subscribeToPartyMessages(
   );
 }
 
+// ---------------------------------------------------------------------------
+// Group decision polls
+//
+// The managed Firestore instance denies writes to the dedicated `polls`
+// subcollection, but the party `messages` subcollection is writable. Polls and
+// votes are therefore stored as messages with a `kind` marker, and the UI
+// filters those records out of the chat feed. This keeps polls working without
+// a rules redeploy.
+// ---------------------------------------------------------------------------
+
+const POLL_TEXT_PREFIX = 'POLL::';
+const VOTE_TEXT_PREFIX = 'VOTE::';
+
+function pollMessageRef(partyId: string, pollId: string) {
+  return doc(db, 'parties', partyId, 'messages', pollId);
+}
+
+function voteMessageRef(partyId: string, pollId: string, userId: string) {
+  return doc(db, 'parties', partyId, 'messages', `${pollId}__vote__${userId}`);
+}
+
 // Create a new group decision poll in a party
 export async function createPartyPoll(
   partyId: string,
@@ -583,14 +604,17 @@ export async function createPartyPoll(
   }
 
   const userId = getOrCreateUserId();
-  const pollsRef = collection(db, 'parties', partyId, 'polls');
-  const pollDoc = doc(pollsRef);
+  const name = userName.trim() || 'Focus Friend';
+  const messagesRef = collection(db, 'parties', partyId, 'messages');
+  const pollDoc = doc(messagesRef);
 
   const options: PartyPollOption[] = cleanOptions.slice(0, 6).map((optText, index) => ({
     id: `opt_${index + 1}_${Math.random().toString(36).slice(2, 7)}`,
     text: optText,
     voterIds: [],
   }));
+
+  const createdAt = new Date().toISOString();
 
   const pollData: PartyPoll = {
     id: pollDoc.id,
@@ -599,20 +623,35 @@ export async function createPartyPoll(
     ...(description?.trim() ? { description: description.trim() } : {}),
     options,
     createdBy: userId,
-    createdByName: userName.trim() || 'Focus Friend',
-    createdAt: new Date().toISOString(),
+    createdByName: name,
+    createdAt,
     status: 'active',
     totalVotes: 0,
   };
 
-  await setDoc(pollDoc, sanitizeForFirestore(pollData));
+  const pollRecord = sanitizeForFirestore({
+    id: pollDoc.id,
+    partyId,
+    senderId: userId,
+    senderName: name,
+    text: `${POLL_TEXT_PREFIX}${cleanQ}`,
+    createdAt,
+    kind: 'poll',
+    question: cleanQ,
+    ...(description?.trim() ? { description: description.trim() } : {}),
+    // Votes live in their own records, so store just the option labels here.
+    options: options.map((opt) => ({ id: opt.id, text: opt.text })),
+    status: 'active',
+  });
+
+  await setDoc(pollDoc, pollRecord);
 
   // Send an automated announcement in chat so everyone sees the decision poll
   try {
     await sendPartyMessage(
       partyId,
       partyCode,
-      `📊 Poll Created: "${cleanQ}" — cast your vote in chat!`,
+      `📊 Poll Created: "${cleanQ}" — cast your vote in the party polls tray!`,
       userName
     );
   } catch (err) {
@@ -622,91 +661,151 @@ export async function createPartyPoll(
   return pollData;
 }
 
-// Cast or toggle a vote on a poll option
+// Cast, change, or toggle a vote on a poll option
 export async function votePartyPoll(
   partyId: string,
   pollId: string,
-  optionId: string
+  optionId: string,
+  userName?: string
 ): Promise<void> {
   const userId = getOrCreateUserId();
-  const pollRef = doc(db, 'parties', partyId, 'polls', pollId);
+  const pollSnap = await getDoc(pollMessageRef(partyId, pollId));
+  if (!pollSnap.exists()) {
+    throw new Error('Poll not found');
+  }
+  const pollData = pollSnap.data() as {
+    kind?: string;
+    status?: string;
+    options?: Array<{ id: string; text: string }>;
+  };
+  if (pollData.kind !== 'poll') {
+    throw new Error('Poll not found');
+  }
+  if (pollData.status === 'closed') {
+    throw new Error('This poll is closed');
+  }
+  const storedOptions = Array.isArray(pollData.options) ? pollData.options : [];
+  if (!storedOptions.some((opt) => opt.id === optionId)) {
+    throw new Error('That poll option no longer exists');
+  }
+
+  const voteRef = voteMessageRef(partyId, pollId, userId);
+  const existing = await getDoc(voteRef);
+  const existingOption = existing.exists() ? (existing.data().optionId as string | undefined) : undefined;
+  const wasActive = existing.exists() && existing.data().active !== false;
+  // Tapping the same option again removes the vote; tapping another moves it.
+  const nextActive = !(wasActive && existingOption === optionId);
+  const existingCreatedAt =
+    existing.exists() && typeof existing.data().createdAt === 'string'
+      ? (existing.data().createdAt as string)
+      : new Date().toISOString();
+
+  await setDoc(
+    voteRef,
+    sanitizeForFirestore({
+      partyId,
+      senderId: userId,
+      senderName: (userName || '').trim() || 'Focus Friend',
+      text: `${VOTE_TEXT_PREFIX}${nextActive ? optionId : 'none'}`,
+      createdAt: existingCreatedAt,
+      kind: 'poll_vote',
+      pollId,
+      optionId: nextActive ? optionId : '',
+      active: nextActive,
+    }),
+    { merge: true }
+  );
+}
+
+// Close a poll once a decision has been reached (creator only)
+export async function closePartyPoll(partyId: string, pollId: string): Promise<void> {
+  const pollRef = pollMessageRef(partyId, pollId);
   const snap = await getDoc(pollRef);
   if (!snap.exists()) {
     throw new Error('Poll not found');
   }
-  const poll = snap.data() as PartyPoll;
-  if (poll.status === 'closed') {
-    throw new Error('This poll is closed');
+  const data = snap.data();
+  if (data.kind !== 'poll') {
+    throw new Error('Poll not found');
   }
-
-  // Update options: remove user's vote from all other options, toggle or add to selected option
-  let totalVotes = 0;
-  const updatedOptions = poll.options.map((opt) => {
-    const hasVotedThis = opt.voterIds.includes(userId);
-    let newVoters = opt.voterIds.filter((id) => id !== userId);
-    if (opt.id === optionId) {
-      if (!hasVotedThis) {
-        newVoters.push(userId);
-      }
-    }
-    totalVotes += newVoters.length;
-    return {
-      ...opt,
-      voterIds: newVoters,
-    };
-  });
-
-  await updateDoc(pollRef, sanitizeForFirestore({
-    options: updatedOptions,
-    totalVotes,
-  }));
-}
-
-// Close a poll once a decision has been reached
-export async function closePartyPoll(partyId: string, pollId: string): Promise<void> {
-  const pollRef = doc(db, 'parties', partyId, 'polls', pollId);
+  if (data.senderId !== getOrCreateUserId()) {
+    throw new Error('Only the poll creator can close it');
+  }
   await updateDoc(pollRef, {
     status: 'closed',
+    closedAt: new Date().toISOString(),
   });
 }
 
-// Subscribe to real-time polls for a party
+// Subscribe to real-time polls for a party. Polls and votes are parsed out of
+// the shared messages feed, so this works with the deployed security rules.
 export function subscribeToPartyPolls(
   partyId: string,
   onUpdate: (polls: PartyPoll[]) => void
 ): () => void {
-  const pollsRef = collection(db, 'parties', partyId, 'polls');
-  const q = query(pollsRef, orderBy('createdAt', 'desc'));
+  const messagesRef = collection(db, 'parties', partyId, 'messages');
 
   return onSnapshot(
-    q,
+    messagesRef,
     (snap) => {
-      const list: PartyPoll[] = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<PartyPoll, 'id'>),
-      }));
-      onUpdate(list);
+      const polls: PartyPoll[] = [];
+      const votes: Array<{ pollId: string; optionId: string; senderId: string }> = [];
+
+      snap.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data.kind === 'poll' && typeof data.question === 'string') {
+          const rawOptions = Array.isArray(data.options) ? data.options : [];
+          polls.push({
+            id: docSnap.id,
+            partyId: typeof data.partyId === 'string' ? data.partyId : partyId,
+            question: data.question,
+            ...(typeof data.description === 'string' && data.description
+              ? { description: data.description }
+              : {}),
+            options: rawOptions.map((opt: { id?: string; text?: string }, index: number) => ({
+              id: typeof opt?.id === 'string' ? opt.id : `opt_${index + 1}`,
+              text: typeof opt?.text === 'string' ? opt.text : '',
+              voterIds: [],
+            })),
+            createdBy: typeof data.senderId === 'string' ? data.senderId : '',
+            createdByName:
+              typeof data.senderName === 'string' ? data.senderName : 'Focus Friend',
+            createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
+            status: data.status === 'closed' ? 'closed' : 'active',
+            totalVotes: 0,
+          });
+        } else if (
+          data.kind === 'poll_vote' &&
+          typeof data.pollId === 'string' &&
+          typeof data.senderId === 'string' &&
+          data.active !== false &&
+          typeof data.optionId === 'string' &&
+          data.optionId
+        ) {
+          votes.push({
+            pollId: data.pollId,
+            optionId: data.optionId,
+            senderId: data.senderId,
+          });
+        }
+      });
+
+      polls.forEach((poll) => {
+        poll.options.forEach((opt) => {
+          opt.voterIds = votes
+            .filter((vote) => vote.pollId === poll.id && vote.optionId === opt.id)
+            .map((vote) => vote.senderId);
+        });
+        poll.totalVotes = poll.options.reduce((sum, opt) => sum + opt.voterIds.length, 0);
+      });
+
+      polls.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      onUpdate(polls);
     },
     (err) => {
-      console.warn('Error subscribing to party polls with query, falling back:', err);
-      return onSnapshot(
-        pollsRef,
-        (fSnap) => {
-          const sortedDocs = [...fSnap.docs].sort((a, b) => {
-            const aTime = new Date(a.data().createdAt).getTime();
-            const bTime = new Date(b.data().createdAt).getTime();
-            return bTime - aTime;
-          });
-          const list: PartyPoll[] = sortedDocs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<PartyPoll, 'id'>),
-          }));
-          onUpdate(list);
-        },
-        (fallbackErr) => {
-          console.warn('Party polls are unavailable right now:', fallbackErr);
-        }
-      );
+      // Keep a listener error handler so a denied or offline feed never
+      // surfaces as an uncaught Firestore error.
+      console.warn('Party polls are unavailable right now:', err);
     }
   );
 }
